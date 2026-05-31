@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice AI Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #e8eff7;
+    --surface: rgba(255,255,255,0.78);
+    --surface-strong: rgba(255,255,255,0.92);
+    --panel: rgba(255,255,255,0.18);
+    --text: #111827;
+    --muted: #475569;
+    --border: rgba(15,23,42,0.08);
+    --primary: #2563eb;
+    --success: #16a34a;
+    --accent: #f59e0b;
+    --shadow: 0 30px 80px rgba(15,23,42,0.12);
+  }
+  body[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #07121f;
+    --surface: rgba(15,23,42,0.72);
+    --surface-strong: rgba(15,23,42,0.88);
+    --panel: rgba(30,41,59,0.45);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: rgba(148,163,184,0.18);
+    --shadow: 0 30px 80px rgba(0,0,0,0.35);
+    --primary: #60a5fa;
+    --success: #34d399;
+    --accent: #fbbf24;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background: radial-gradient(circle at top left, rgba(96,165,250,0.18), transparent 28%),
+                radial-gradient(circle at bottom right, rgba(59,130,246,0.14), transparent 32%),
+                var(--bg);
+    color: var(--text);
+    transition: background 0.35s ease, color 0.35s ease;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 240px;
+    padding: 1.4rem 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    background: linear-gradient(180deg, rgba(15,23,42,0.98), rgba(15,23,42,0.88));
+    border-right: 1px solid rgba(255,255,255,0.06);
+    box-shadow: 8px 0 40px rgba(0,0,0,0.08);
+    z-index: 10;
+  }
+  .logo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #f8fafc;
+  }
+  .logo span { color: var(--accent); }
+  .nav-label { font-size: 0.72rem; letter-spacing: 0.18em; color: rgba(255,255,255,0.5); }
+  .nav-item {
+    display: block;
+    padding: 0.85rem 1rem;
+    border-radius: 16px;
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    font-size: 0.95rem;
+    transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+    cursor: pointer;
+  }
+  .nav-item:hover { transform: translateX(4px); color: #fff; }
+  .nav-item.active { color: #fff; background: rgba(255,255,255,0.08); }
+
+  .main { margin-left: 240px; padding: 2rem 2.2rem 3rem; }
+  .page-header { margin-bottom: 1.5rem; }
+  .page-header h1 { margin-bottom: 0.25rem; font-size: clamp(1.8rem, 2vw, 2.4rem); }
+  .page-header p { color: var(--muted); font-size: 0.98rem; }
+
+  .glass-card, .glass-panel { background: var(--panel); border: 1px solid rgba(255,255,255,0.12); border-radius: 28px;
+    box-shadow: var(--shadow); backdrop-filter: blur(18px); padding: 1.6rem; transition: transform 0.25s ease, border-color 0.25s ease; }
+  .glass-card:hover, .glass-panel:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.2); }
+  .card h2 { color: var(--text); margin-bottom: 1rem; }
+
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
+  .metric-card { padding: 1.35rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; }
+  .metric-card .label { color: var(--muted); font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .metric-card .value { font-size: 1.9rem; font-weight: 700; margin-top: 0.45rem; }
+
+  .grid2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+
+  .upload-zone {
+    cursor: pointer;
+    border: 1px dashed rgba(255,255,255,0.32);
+    border-radius: 24px;
+    padding: 2.2rem 1.6rem;
+    text-align: center;
+    background: rgba(255,255,255,0.08);
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    transform: translateY(-2px);
+    border-color: rgba(96,165,250,0.75);
+    background: rgba(96,165,250,0.16);
+  }
+  .upload-zone .icon { font-size: 2.4rem; margin-bottom: 0.85rem; }
+  .upload-zone strong { display: block; font-size: 1rem; margin-bottom: 0.45rem; }
+  .upload-zone p { color: var(--muted); font-size: 0.95rem; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+    border-radius: 999px; padding: 0.82rem 1.3rem; font-weight: 600; border: 1px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    cursor: pointer;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-outline { background: rgba(255,255,255,0.08); color: var(--text); border-color: rgba(255,255,255,0.12); }
+  .btn-outline:hover { background: rgba(255,255,255,0.14); }
+
+  .result-box { display: none; margin-top: 1rem; border-radius: 20px; padding: 1.25rem;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.12); }
+  .result-box.error { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.26); }
+  .result-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  .result-table td { padding: 0.6rem 0.8rem; vertical-align: top; }
+  .result-table td:first-child { color: var(--muted); width: 42%; }
+  .result-table td:last-child { font-weight: 600; }
+
+  .invoice-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  .invoice-table th, .invoice-table td { padding: 0.9rem 0.95rem; }
+  .invoice-table th { text-align: left; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .invoice-table td { border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .invoice-table tr:hover td { background: rgba(255,255,255,0.06); }
+  .badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.4rem 0.75rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+  .badge-green { background: rgba(52,211,153,0.18); color: #0f766e; }
+  .badge-blue  { background: rgba(96,165,250,0.18); color: #1d4ed8; }
+  .badge-amber { background: rgba(251,191,36,0.18); color: #92400e; }
+
+  .spinner { display: none; width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.22); border-top-color: var(--primary); border-radius: 999px; animation: spin 0.75s linear infinite; margin: 1rem auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  input[type=file] { display: none; }
+  .export-row { display: flex; gap: 0.85rem; flex-wrap: wrap; }
+
+  @media (max-width: 1024px) {
+    .main { margin-left: 0; padding: 1.5rem; }
+    .sidebar { position: relative; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem; border-right: none; box-shadow: none; }
+    .nav-label { display: none; }
+    .nav-item { flex: 1 1 45%; }
+    .metrics-grid, .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body data-theme="light">
+
+<nav class="sidebar">
+  <div class="logo">Invoice<span>AI</span></div>
+  <span class="nav-label">Menu</span>
+  <a class="nav-item active" onclick="showSection('upload')">📤 Upload Invoice</a>
+  <a class="nav-item" onclick="showSection('analytics')">📊 Analytics</a>
+  <a class="nav-item" onclick="showSection('invoices')">🗃 All Invoices</a>
+  <a class="nav-item" onclick="showSection('export')">📥 Export</a>
+  <button class="btn btn-outline" id="themeToggle" type="button" onclick="toggleTheme()" style="width:100%;">🌙 Dark Mode</button>
+</nav>
+
+<main class="main">
+
+  <!-- ── Upload section ── -->
+  <section id="sec-upload">
+    <div class="page-header">
+      <h1>Upload Invoice</h1>
+      <p>Supported formats: JPG, PNG, TIFF, PDF (multi-page supported)</p>
+    </div>
+
+    <div class="card">
+      <h2>Drop or Select Invoice File</h2>
+      <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📄</div>
+        <strong>Click to upload or drag & drop</strong>
+        <p>JPG · PNG · TIFF · PDF — max 10 MB. Select multiple files at once.</p>
+      </div>
+      <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.tiff,.tif,.pdf" multiple>
+      <div style="margin-top:1rem; display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+        <span id="fileName" style="font-size:0.8rem; color:#718096;">No file chosen</span>
+        <button class="btn btn-primary" onclick="uploadFile()">Process Invoice(s)</button>
+      </div>
+      <div class="spinner" id="spinner"></div>
+      <div class="result-box" id="resultBox">
+        <strong id="resultTitle"></strong>
+        <table class="result-table" id="resultTable" style="margin-top:0.75rem;"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Analytics section ── -->
+  <section id="sec-analytics" style="display:none;">
+    <div class="page-header">
+      <h1>Analytics Dashboard</h1>
+      <p>Live summary from the invoice database</p>
+    </div>
+
+    <div class="metrics-grid" id="metricsGrid">
+      <div class="metric-card">
+        <div class="label">Total Invoices</div>
+        <div class="value" id="m-total">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Total Revenue</div>
+        <div class="value" id="m-revenue">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Total GST</div>
+        <div class="value" id="m-gst">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Avg OCR Confidence</div>
+        <div class="value" id="m-conf">—</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Monthly Invoice Volume</h2>
+        <canvas id="chartMonthly" height="220"></canvas>
+      </div>
+      <div class="card">
+        <h2>Monthly Revenue vs GST</h2>
+        <canvas id="chartRevenue" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="max-width:500px;">
+      <h2>Top Vendors by Invoice Count</h2>
+      <canvas id="chartVendors" height="200"></canvas>
+    </div>
+  </section>
+
+  <!-- ── Invoices table section ── -->
+  <section id="sec-invoices" style="display:none;">
+    <div class="page-header">
+      <h1>All Invoices</h1>
+      <p>Browse and search processed invoices</p>
+    </div>
+    <div class="card">
+      <div style="display:flex; gap:0.75rem; margin-bottom:1rem; flex-wrap:wrap;">
+        <input id="searchVendor" placeholder="Filter by vendor…"
+          style="padding:0.4rem 0.75rem; border:1px solid #cbd5e0; border-radius:6px;
+                 font-size:0.8rem; outline:none; width:200px;">
+        <input id="filterDateFrom" type="date"
+          style="padding:0.4rem 0.75rem; border:1px solid #cbd5e0; border-radius:6px; font-size:0.8rem;">
+        <input id="filterDateTo" type="date"
+          style="padding:0.4rem 0.75rem; border:1px solid #cbd5e0; border-radius:6px; font-size:0.8rem;">
+        <button class="btn btn-outline" onclick="loadInvoices()">Search</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="invoice-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Invoice #</th><th>Date</th><th>Vendor</th>
+              <th>GST No.</th><th>GST ₹</th><th>Total ₹</th><th>Confidence</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="invoiceTableBody">
+            <tr><td colspan="8" style="text-align:center; color:#718096; padding:2rem;">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="pagination" style="margin-top:1rem; display:flex; gap:0.5rem; align-items:center; font-size:0.8rem; color:#718096;"></div>
+    </div>
+  </section>
+
+  <!-- ── Export section ── -->
+  <section id="sec-export" style="display:none;">
+    <div class="page-header">
+      <h1>Export Data</h1>
+      <p>Download invoice records as CSV or formatted Excel</p>
+    </div>
+    <div class="card" style="max-width:480px;">
+      <h2>Date Range (optional)</h2>
+      <div style="display:flex; gap:0.75rem; margin-bottom:1.25rem; flex-wrap:wrap; align-items:center;">
+        <input id="expFrom" type="date"
+          style="padding:0.4rem 0.75rem; border:1px solid #cbd5e0; border-radius:6px; font-size:0.8rem;">
+        <span style="color:#718096; font-size:0.8rem;">to</span>
+        <input id="expTo" type="date"
+          style="padding:0.4rem 0.75rem; border:1px solid #cbd5e0; border-radius:6px; font-size:0.8rem;">
+      </div>
+      <div class="export-row">
+        <button class="btn btn-outline" onclick="exportFile('csv')">⬇ Download CSV</button>
+        <button class="btn btn-success" onclick="exportFile('excel')">⬇ Download Excel (.xlsx)</button>
+      </div>
+      <p style="font-size:0.75rem; color:#718096; margin-top:1rem;">
+        Excel export includes formatted headers, totals row, and frozen pane.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ── Theme control ─────────────────────────────────────────────────────────
+function initTheme() {
+  const theme = localStorage.getItem('invoice_theme') || 'light';
+  setTheme(theme);
+}
+
+function setTheme(theme) {
+  document.body.dataset.theme = theme;
+  localStorage.setItem('invoice_theme', theme);
+  const button = document.getElementById('themeToggle');
+  if (button) button.textContent = theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+}
+
+function toggleTheme() {
+  setTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark');
+}
+
+// ── Section switching ──────────────────────────────────────────────────────
+function showSection(name) {
+  ["upload","analytics","invoices","export"].forEach(s => {
+    document.getElementById("sec-"+s).style.display = s === name ? "" : "none";
+  });
+  document.querySelectorAll(".nav-item").forEach((el, i) => {
+    el.classList.toggle("active", el.getAttribute("onclick").includes("'"+name+"'"));
+  });
+  if (name === "analytics") loadAnalytics();
+  if (name === "invoices")  loadInvoices();
+}
+
+// ── Upload ─────────────────────────────────────────────────────────────────
+const dropZone   = document.getElementById("dropZone");
+const fileInput  = document.getElementById("fileInput");
+const spinner    = document.getElementById("spinner");
+const resultBox  = document.getElementById("resultBox");
+
+fileInput.addEventListener("change", () => {
+  const count = fileInput.files.length;
+  if (!count) {
+    document.getElementById("fileName").textContent = "No file chosen";
+    return;
+  }
+  const names = Array.from(fileInput.files).map(f => f.name);
+  document.getElementById("fileName").textContent = count === 1 ? names[0] : `${count} files selected: ${names.join(", ")}`;
+});
+
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault(); dropZone.classList.remove("dragover");
+  fileInput.files = e.dataTransfer.files;
+  const count = fileInput.files.length;
+  const names = Array.from(fileInput.files).map(f => f.name);
+  document.getElementById("fileName").textContent = count === 1 ? names[0] : `${count} files selected: ${names.join(", ")}`;
+});
+
+async function uploadFile() {
+  const files = Array.from(fileInput.files);
+  if (!files.length) { alert("Please select at least one file first."); return; }
+
+  spinner.style.display = "block";
+  resultBox.style.display = "none";
+
+  const fd = new FormData();
+  files.forEach(file => fd.append("files", file));
+
+  try {
+    const res  = await fetch("/api/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    spinner.style.display = "none";
+    showResult(data);
+  } catch (err) {
+    spinner.style.display = "none";
+    showError("Network error: " + err.message);
+  }
+}
+
+function showResult(data) {
+  resultBox.style.display = "block";
+  const title = document.getElementById("resultTitle");
+  const table = document.getElementById("resultTable");
+
+  if (!data || !Array.isArray(data.results)) {
+    resultBox.className = "result-box error";
+    title.textContent = "❌ Unexpected response format";
+    table.innerHTML = "";
+    return;
+  }
+
+  const hasError = data.results.some(r => r.status !== "ok");
+  resultBox.className = hasError ? "result-box error" : "result-box";
+  title.textContent = hasError
+    ? `⚠️ Process completed with ${data.results.filter(r => r.status !== "ok").length} issue(s)`
+    : `✅ Processed ${data.results.length} invoice${data.results.length === 1 ? "" : "s"}`;
+
+  table.innerHTML = data.results.map(result => {
+    if (result.status === "ok") {
+      const fields = [
+        ["Invoice File", result.filename],
+        ["Invoice Number", result.data.invoice_number || "—"],
+        ["Invoice Date",   result.data.invoice_date   || "—"],
+        ["Vendor",         result.data.vendor_name    || "—"],
+        ["GST Number",     result.data.gst_number     || "—"],
+        ["GST Amount",     result.data.gst_amount != null ? "₹ " + result.data.gst_amount.toLocaleString("en-IN") : "—"],
+        ["Total Amount",   result.data.total_amount != null ? "₹ " + result.data.total_amount.toLocaleString("en-IN") : "—"],
+        ["OCR Confidence", result.data.confidence_score != null ? result.data.confidence_score + "%" : "—"],
+      ];
+      return [`<tr><td colspan="2" style="padding-top:1rem;font-weight:700;">${result.filename}</td></tr>`,
+        ...fields.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`)
+      ].join("");
+    }
+    return `<tr><td colspan="2" style="padding-top:1rem;font-weight:700;">${result.filename}</td></tr>
+            <tr><td>Status</td><td>${result.status}</td></tr>
+            <tr><td>Message</td><td>${result.error || result.message || "Unknown issue"}</td></tr>`;
+  }).join("");
+}
+
+// ── Analytics ──────────────────────────────────────────────────────────────
+let charts = {};
+
+async function loadAnalytics() {
+  try {
+    const res  = await fetch("/api/analytics");
+    const data = await res.json();
+
+    document.getElementById("m-total").textContent   = data.total_invoices.toLocaleString();
+    document.getElementById("m-revenue").textContent = "₹" + fmtAmt(data.total_revenue);
+    document.getElementById("m-gst").textContent     = "₹" + fmtAmt(data.total_gst);
+    document.getElementById("m-conf").textContent    = data.avg_confidence.toFixed(1) + "%";
+
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const monthly = data.monthly_breakdown || [];
+    const labels  = monthly.map(m => months[m.month - 1]);
+    const counts  = monthly.map(m => m.count);
+    const revenue = monthly.map(m => m.revenue);
+    const gst     = monthly.map(m => m.gst);
+
+    renderChart("chartMonthly", "bar", labels, [
+      { label: "Invoices", data: counts, backgroundColor: "#63b3ed" }
+    ]);
+
+    renderChart("chartRevenue", "bar", labels, [
+      { label: "Revenue ₹", data: revenue, backgroundColor: "#68d391" },
+      { label: "GST ₹",     data: gst,     backgroundColor: "#f6ad55" },
+    ]);
+
+    const vendors = (data.top_vendors || []);
+    renderChart("chartVendors", "doughnut",
+      vendors.map(v => v.vendor || "Unknown"),
+      [{ data: vendors.map(v => v.count),
+         backgroundColor: ["#63b3ed","#68d391","#f6ad55","#fc8181","#b794f4"] }]
+    );
+
+  } catch(e) { console.error("Analytics load failed", e); }
+}
+
+function fmtAmt(n) {
+  if (n >= 1e5) return (n/1e5).toFixed(1) + "L";
+  return Math.round(n).toLocaleString("en-IN");
+}
+
+function renderChart(id, type, labels, datasets) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext("2d");
+  charts[id] = new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: datasets.length > 1 || type === "doughnut" } },
+      scales: type === "bar" ? {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: "#f0f4f8" } }
+      } : undefined,
+    }
+  });
+}
+
+// ── Invoice table ──────────────────────────────────────────────────────────
+let currentPage = 1;
+
+async function loadInvoices(page = 1) {
+  currentPage = page;
+  const vendor = document.getElementById("searchVendor").value;
+  const df     = document.getElementById("filterDateFrom").value;
+  const dt     = document.getElementById("filterDateTo").value;
+
+  let url = `/api/invoices?page=${page}&per_page=15`;
+  if (vendor) url += `&vendor=${encodeURIComponent(vendor)}`;
+  if (df)     url += `&date_from=${df}`;
+  if (dt)     url += `&date_to=${dt}`;
+
+  try {
+    const res  = await fetch(url);
+    const data = await res.json();
+    renderTable(data.invoices);
+    renderPagination(data.page, data.pages, data.total);
+  } catch(e) { console.error(e); }
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById("invoiceTableBody");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#718096;padding:2rem;">No invoices found</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.id}</td>
+      <td><span class="badge badge-blue">${r.invoice_number || "—"}</span></td>
+      <td>${r.invoice_date || "—"}</td>
+      <td>${r.vendor_name || "—"}</td>
+      <td style="font-size:0.7rem;color:#718096;">${r.gst_number || "—"}</td>
+      <td>${r.gst_amount != null ? "₹"+Number(r.gst_amount).toLocaleString("en-IN") : "—"}</td>
+      <td><strong>${r.total_amount != null ? "₹"+Number(r.total_amount).toLocaleString("en-IN") : "—"}</strong></td>
+      <td>
+        <span class="badge ${confBadge(r.confidence_score)}">
+          ${r.confidence_score != null ? r.confidence_score+"%" : "—"}
+        </span>
+      </td>
+      <td>
+        <button class="btn btn-outline"
+          style="padding:2px 10px;font-size:0.75rem;color:#e53e3e;border-color:#fed7d7;"
+          onclick="deleteInvoice(${r.id})">🗑 Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function confBadge(c) {
+  if (c == null) return "badge-amber";
+  return c >= 85 ? "badge-green" : c >= 60 ? "badge-blue" : "badge-amber";
+}
+
+function renderPagination(page, pages, total) {
+  const div = document.getElementById("pagination");
+  div.innerHTML = `
+    <span>Total: <strong>${total}</strong> records</span>
+    &nbsp;|&nbsp;
+    ${page > 1 ? `<button class="btn btn-outline" style="padding:2px 10px;font-size:0.75rem;" onclick="loadInvoices(${page-1})">← Prev</button>` : ""}
+    <span>Page ${page} of ${pages}</span>
+    ${page < pages ? `<button class="btn btn-outline" style="padding:2px 10px;font-size:0.75rem;" onclick="loadInvoices(${page+1})">Next →</button>` : ""}
+  `;
+}
+
+// ── Export ─────────────────────────────────────────────────────────────────
+function exportFile(type) {
+  const from = document.getElementById("expFrom").value;
+  const to   = document.getElementById("expTo").value;
+  let url = `/api/export/${type}`;
+  const params = [];
+  if (from) params.push("date_from=" + from);
+  if (to)   params.push("date_to="   + to);
+  if (params.length) url += "?" + params.join("&");
+  window.location.href = url;
+}
+
+// ── Delete Invoice ─────────────────────────────────────────────────────────
+async function deleteInvoice(id) {
+  if (!confirm(`Delete invoice #${id}? This cannot be undone.`)) return;
+  try {
+    const res = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (res.ok) {
+      alert(data.message);
+      loadInvoices(currentPage);
+    } else {
+      alert("Error: " + (data.error || "Could not delete"));
+    }
+  } catch(e) {
+    alert("Network error: " + e.message);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  showSection('upload');
+});
+</script>
+</body>
+</html>
